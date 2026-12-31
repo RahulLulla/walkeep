@@ -62,7 +62,7 @@ ALTER TABLE outbox_events REPLICA IDENTITY FULL;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO walkeep_user;
 
 -- Create the publication
-CREATE PUBLICATION walkeep_pub for table production_orders;
+CREATE PUBLICATION walkeep_pub for table outbox_events;
 
 -- Create the logical Replication Slot
 SELECT pg_create_logical_replication_slot('walkeep_slot', 'pgoutput')
@@ -86,7 +86,33 @@ broker=
 topic=
 ```
 
-4. Setup Apache Kafka, Create topic that would be configured in config.ini
+4. Setup Apache Kafka, 
+
+i. In Linux, using docker containers
+
+```
+# First create a docker network
+docker network create kafka-network
+
+docker run -d --name zookeeper --network kafka-network -p 2181:2181 zookeeper:latest
+
+# Run Kafka Container
+docker run -d --name kafka --network kafka-network -p 9092:9092 \
+    -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092 \
+    -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092 \
+    -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+    -e KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181 \
+    wurstmeister/kafka:latest
+
+docker container exec -it kafka /bin/bash
+
+# Inside container
+kafka-topics.sh --create --topic walkeepTopic --partitions 1 replication-factor 1 --bootstrap-server localhost:9092
+kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic walkeepTopic -from-beginning
+
+```
+
+ii. [In Windows] Create topic that would be configured in config.ini
 
    Refer to [link](https://kafka.apache.org/43/getting-started/quickstart/)
    Ex:
