@@ -5,5 +5,9 @@ use async_trait::async_trait;
 /// to the WalKeepEngine
 #[async_trait]
 pub trait EventSink {
-    async fn handle_event(&self, frame: RawWalFrame) -> Result<(), Box<dyn std::error::Error>>;
+    async fn handle_event(
+        &self,
+        frame: RawWalFrame,
+        is_above_v2: bool,
+    ) -> Result<(), Box<dyn std::error::Error>>;
 }

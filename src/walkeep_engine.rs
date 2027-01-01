@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{env, sync::Arc};
 
 use pgwire_replication::{ReplicationClient, ReplicationConfig, ReplicationEvent};
 
@@ -17,6 +17,13 @@ impl WalKeepEngine {
     pub async fn start_pipeline(self) -> Result<(), Box<dyn std::error::Error>> {
         println!("[ENGINE] Connecting to PostgreSQL WAL Stream");
 
+        let args: Vec<String> = env::args().collect();
+        let mut is_above_v2 = false;
+
+        if args.len() > 2 && args[1].contains("is_protocol_above_v2") {
+            is_above_v2 = args[2].contains("true");
+        }
+
         let mut client: ReplicationClient = ReplicationClient::connect(self.config).await?;
         println!("Handshake verified. Awaiting streaming binary transactions...");
 
@@ -30,7 +37,7 @@ impl WalKeepEngine {
                         data,
                     };
 
-                    self.sink.handle_event(frame).await?;
+                    self.sink.handle_event(frame, is_above_v2).await?;
                     client.update_applied_lsn(wal_end);
                 }
                 ReplicationEvent::KeepAlive { .. } => {}

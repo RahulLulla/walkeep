@@ -46,7 +46,11 @@ impl OutboxKafkaSink {
      * Column Values - Each column is 4 bytes
      * Referenced documentation: https://www.postgresql.org/docs/current/protocol-logicalrep-message-formats.html
      */
-    fn parse_pgoutput(&self, data: Bytes) -> io::Result<Vec<(GenericWalEvent, String)>> {
+    fn parse_pgoutput(
+        &self,
+        data: Bytes,
+        is_above_v2: bool,
+    ) -> io::Result<Vec<(GenericWalEvent, String)>> {
         let mut reader = PgoutputReader::new(&data);
         let mut parsed_events: Vec<(GenericWalEvent, String)> = Vec::new();
         let mut relations: std::sync::MutexGuard<'_, HashMap<u32, Relation>> = self
@@ -54,7 +58,6 @@ impl OutboxKafkaSink {
             .lock()
             .expect("pgoutput relation registry lock was poisoned");
 
-        let is_above_v2 = false;
         while !reader.is_empty() {
             match reader.u8()? as char {
                 'B' => reader.skip(20)?,
@@ -306,9 +309,13 @@ fn make_event(
 
 #[async_trait]
 impl EventSink for OutboxKafkaSink {
-    async fn handle_event(&self, frame: RawWalFrame) -> Result<(), Box<dyn std::error::Error>> {
+    async fn handle_event(
+        &self,
+        frame: RawWalFrame,
+        is_above_v2: bool,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         // Result<Vec<(GenericWalEvent, String), Global>, Error>,
-        for (event, key) in self.parse_pgoutput(frame.data)? {
+        for (event, key) in self.parse_pgoutput(frame.data, is_above_v2)? {
             let serialized = serde_json::to_string(&event)?;
 
             let record = FutureRecord::to(&self.topic).payload(&serialized).key(&key);
