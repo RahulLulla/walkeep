@@ -54,11 +54,15 @@ impl OutboxKafkaSink {
             .lock()
             .expect("pgoutput relation registry lock was poisoned");
 
+        let is_above_v2 = false;
         while !reader.is_empty() {
             match reader.u8()? as char {
                 'B' => reader.skip(20)?,
                 'M' => {
-                    reader.u32()?;
+                    println!("Received logical decoding message");
+                    if is_above_v2 {
+                        reader.u32()?;
+                    }
                     reader.u8()?;
                     reader.u64()?;
                     reader.cstring()?;
@@ -67,11 +71,15 @@ impl OutboxKafkaSink {
                 }
                 'C' => reader.skip(25)?,
                 'O' => {
+                    println!("Received origin message");
                     reader.u64()?;
                     reader.cstring()?;
                 }
                 'R' => {
-                    reader.u32()?;
+                    println!("Received Relation Data message");
+                    if is_above_v2 {
+                        reader.u32()?;
+                    }
                     let relation_id = reader.u32()?;
                     let schema_name = reader.cstring()?;
                     let table_name = reader.cstring()?;
@@ -82,6 +90,7 @@ impl OutboxKafkaSink {
                         let flag = reader.u8()?;
                         let name = reader.cstring()?;
                         let type_oid = reader.u32()?;
+                        reader.u32()?;
                         columns.push(RelationColumn {
                             name,
                             type_oid,
@@ -96,15 +105,22 @@ impl OutboxKafkaSink {
                             columns,
                         },
                     );
+                    println!("Relations:{:?}", relations);
                 }
                 'Y' => {
-                    reader.u32()?;
+                    println!("Received a type message");
+                    if is_above_v2 {
+                        reader.u32()?;
+                    }
                     reader.u32()?;
                     reader.cstring()?;
                     reader.cstring()?;
                 }
                 'I' => {
-                    reader.u32()?;
+                    println!("Received Insert Data message");
+                    if is_above_v2 {
+                        reader.u32()?;
+                    }
                     let relation_id = reader.u32()?;
                     let relation = get_relation(&relations, relation_id)?;
                     if reader.u8()? as char != 'N' {
@@ -114,7 +130,10 @@ impl OutboxKafkaSink {
                     parsed_events.push(make_event(&relation, "insert", columns, None)?);
                 }
                 'U' => {
-                    reader.u32()?;
+                    println!("Received Update message");
+                    if is_above_v2 {
+                        reader.u32()?;
+                    }
                     let relation_id = reader.u32()?;
                     let relation = get_relation(&relations, relation_id)?;
 
@@ -132,7 +151,10 @@ impl OutboxKafkaSink {
                     parsed_events.push(make_event(&relation, "update", columns, old_columns)?);
                 }
                 'D' => {
-                    reader.u32()?;
+                    println!("Received Delete message");
+                    if is_above_v2 {
+                        reader.u32()?;
+                    }
                     let relation_id = reader.u32()?;
                     let relation = get_relation(&relations, relation_id)?;
                     let marker = reader.u8()? as char;
@@ -145,7 +167,9 @@ impl OutboxKafkaSink {
                     parsed_events.push(make_event(&relation, "delete", columns, None)?);
                 }
                 'T' => {
-                    reader.u32()?;
+                    if is_above_v2 {
+                        reader.u32()?;
+                    }
                     let relation_count = reader.u32()?;
                     reader.u8()?;
                     for _ in 0..relation_count {
@@ -154,9 +178,19 @@ impl OutboxKafkaSink {
                         parsed_events.push(make_event(&relation, "truncate", Vec::new(), None)?);
                     }
                 }
+                'S' => println!("Received PgOutputMessage::StreamStart"),
+                'E' => println!("Received PgOutputMessage::StreamStop"),
+                'c' => println!("Received PgOutputMessage::StreamCommit"),
+                'A' => println!("Received PgOutputMessage::StreamAbort"),
+                'b' => println!("Received PgOutputMessage::BeginPrepare"),
+                'P' => println!("Received PgOutputMessage::Prepare"),
+                'K' => println!("Received PgOutputMessage::CommitPrepared"),
+                'r' => println!("Received PgOutputMessage::RollbackPrepared"),
+                'p' => println!("Received PgOutputMessage::StreamPrepare"),
                 message_type => {
                     return Err(invalid_data(format!(
-                        "unsupported pgoutput message type {message_type}"
+                        "Received unsupported pgoutput message type {}",
+                        message_type
                     )));
                 }
             }

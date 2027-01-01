@@ -71,6 +71,9 @@ impl<'a> PgoutputReader<'a> {
             .position(|&byte| byte == 0)
             .ok_or_else(|| invalid_data("unterminated pgoutput string"))?;
         let value = String::from_utf8_lossy(self.take(length)?).into_owned();
+        let value = value
+            .trim_start_matches(|c: char| c.is_control())
+            .to_string();
         self.skip(1)?;
         Ok(value)
     }

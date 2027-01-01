@@ -86,11 +86,11 @@ broker=
 topic=
 ```
 
-4. Setup Apache Kafka, 
+4. Setup Apache Kafka,
 
 i. In Linux, using docker containers
 
-```
+```bash
 # First create a docker network
 docker network create kafka-network
 
@@ -114,11 +114,11 @@ kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic walkeepTopic
 
 ii. [In Windows] Create topic that would be configured in config.ini
 
-   Refer to [link](https://kafka.apache.org/43/getting-started/quickstart/)
-   Ex:
+Refer to [link](https://kafka.apache.org/43/getting-started/quickstart/)
+Ex:
 
 ```BAT
-a. Start Server
+# a. Start Server
 # Generate a Cluster UUID
 .\bin\windows\kafka-storage.bat random-uuid
 
@@ -128,10 +128,10 @@ a. Start Server
 # Start Server
 .\bin\windows\kafka-server-start.bat .\config\server.properties
 
-b. Create Topic
+# b. Create Topic
 .\bin\windows\kafka-topics.bat --create --topic walkeepTopic --bootstrap-server localhost:9092 --replication-factor  1 --partitions 1
 
-c. Start Consumer
+# c. Start Consumer
 .\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092 --topic walkeepTopic
 
 ```

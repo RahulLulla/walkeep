@@ -35,14 +35,14 @@ pub struct GenericWalEvent {
     pub old_columns: Option<Vec<ColumnData>>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct RelationColumn {
     pub name: String,
     pub type_oid: u32,
     pub is_key: bool,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Relation {
     pub table_name: String,
     pub schema_name: String,
